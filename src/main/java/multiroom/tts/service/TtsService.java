@@ -351,6 +351,7 @@ public class TtsService implements SmartLifecycle {
      */
     private void activate(AnnouncementTask task, Runnable onPlaybackComplete) {
         completionListener.track(task, onPlaybackComplete);
+        boolean routeRequested = false;
         try {
             inputResolver.register(task.announcementId(), task.audioFile());
             var input = multiroom.api.model.AudioInputDefinition.builder()
@@ -366,7 +367,9 @@ public class TtsService implements SmartLifecycle {
                     .routeVolume(task.routeVolume())
                     .duckingLevelDb(task.duckingLevelDb())
                     .chime(task.chime())
+                    .removeInputIfStartFails(true)
                     .build();
+            routeRequested = true;
             if (task.targetType() == TargetType.SINGLE_OUTPUT) {
                 routeService.createRoute(task.inputId(), OutputId.of(task.targetName()), options);
             } else {
@@ -379,16 +382,16 @@ public class TtsService implements SmartLifecycle {
             // refusal, not a fault, so no stack trace.
             log.warn("TTS_PLAYBACK_REFUSED announcementId={} target={} output={} reason={}",
                     task.announcementId(), task.targetName(), e.getOutputId(), e.getReason());
-            abandon(task, onPlaybackComplete);
+            abandon(task, onPlaybackComplete, routeRequested);
         } catch (ExpectedRouteRefusalException e) {
             // The route was replaced or its source ended while it started: nothing to fix.
             log.debug("TTS_PLAYBACK_OVERTAKEN announcementId={} target={} kind={}",
                     task.announcementId(), task.targetName(), e.getKind());
-            abandon(task, onPlaybackComplete);
+            abandon(task, onPlaybackComplete, routeRequested);
         } catch (RuntimeException e) {
             log.error("TTS_PLAYBACK_FAILED announcementId={} target={}",
                     task.announcementId(), task.targetName(), e);
-            abandon(task, onPlaybackComplete);
+            abandon(task, onPlaybackComplete, routeRequested);
         }
     }
 
@@ -401,16 +404,20 @@ public class TtsService implements SmartLifecycle {
      * listener leaves it tracked for {@code cancel} here; on 0.1.21 a failed start usually
      * publishes no event, and a refusal never does.
      *
-     * <p>Unregistering the input is this path's job too: the hub auto-removes an {@code autoRemove}
-     * input only after a route on it went live. An input that is already gone, or was never
-     * registered, is tolerated. The
+     * <p>Once {@code createRoute} was called, the hub owns the input's removal: the route carries
+     * {@code removeInputIfStartFails}, so core removes the {@code autoRemove} input when the start
+     * fails, and this path must not, since a client may have promoted it meanwhile. Only when the
+     * failure came before {@code createRoute} is reached does this path unregister the input; one
+     * that is already gone, or was never registered, is tolerated. The
      * queue is signalled only when {@code cancel} removed the entry, so the end is handled once.
      */
-    private void abandon(AnnouncementTask task, Runnable onPlaybackComplete) {
+    private void abandon(AnnouncementTask task, Runnable onPlaybackComplete, boolean routeRequested) {
         metrics.playbackFailed();
         boolean removed = completionListener.cancel(task.inputId());
         try {
-            deviceRegistryService.unregisterInput(task.inputId());
+            if (!routeRequested) {
+                deviceRegistryService.unregisterInput(task.inputId());
+            }
         } catch (IllegalArgumentException alreadyRemoved) {
             // The hub's only other IllegalArgumentException refuses a static input, which an
             // announcement's tts-<uuid> input never is, so this always means "already removed".

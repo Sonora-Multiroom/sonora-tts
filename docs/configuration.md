@@ -443,7 +443,7 @@ under the hub's `audio.chimes.sounds`), or `none` for no chime. An id the hub ha
 request, `playback.chime` applies; with neither, the target output's or group's own `chime` decides,
 and that one plays only after the output has been silent for the hub's `audio.chimes.silence-millis`.
 A chime the announcement names plays before it unless every target output is already playing. It adds
-its own length to the time before the words start, cache hit or not. Needs `multiroom-api` 0.1.34.
+its own length to the time before the words start, cache hit or not. Needs `multiroom-api` 0.1.34 or later.
 
 These host settings (in `multiroom.yml`, not this extension's) govern the result:
 

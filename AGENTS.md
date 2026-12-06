@@ -39,7 +39,9 @@ edit it from here.**
 3. After the host is rebuilt, rebuild and redeploy this JAR. Incompatibility shows up only at
    runtime (`Require-API-Version` → `SemanticVersion.isCompatibleWith`), and a stale JAR beside a
    rebuilt core is a known silent failure (2026-09-13: all four extensions dropped out at once).
-4. The extension requires `multiroom-api` 0.1.34 (`multiroom.require_api_version`): a speak request's
+4. The extension requires `multiroom-api` 0.1.35 (`multiroom.require_api_version`). Since 0.1.35 (HUB-041,
+   TTS 0.1.14) the announcement's route sets `RouteOptions.removeInputIfStartFails`, so the hub removes its
+   input when the start fails and `abandon` no longer unregisters it. A speak request's
    `chime` and the `tts.playback.chime` default reach the hub as `RouteOptions.chime` (HUB-040, TTS
    0.1.13); a requested id is checked against `ChimeService` when the request arrives, because the route
    is created later on the queue worker, and a configured one the hub has not loaded is dropped. A speak
@@ -224,9 +226,10 @@ unregisters it on the same `RouteDestroyedEvent` this module listens for. A seco
 nothing.
 **Prevention Rule:** Let `autoRemove` own the input. On completion, clean up only what is this
 module's: the cache pin, the resolver entry, any temp file.
-The one exception is a route the host refused, or admitted and then failed to start: no route ever
-went live, so the hub's auto-remove never fires, and `TtsService.abandon` unregisters the input
-then, and only then. On hub 0.1.22+ a `RouteDestroyedEvent` with no `startedAt` arrives first;
+A route the host refused, or admitted and then failed to start, carries `removeInputIfStartFails`
+(HUB-041, API 0.1.35), so the hub removes the input itself, under the lock a client's promotion to a
+stored input uses; `abandon` must not, or it can delete a promoted input. Only a failure before
+`createRoute` is reached (the input registered, no route requested) is unregistered by `abandon`. On hub 0.1.22+ a `RouteDestroyedEvent` with no `startedAt` arrives first;
 `PlaybackCompletionListener` leaves it tracked for that path, so the end is handled once. An
 "is not registered" answer from `unregisterInput` is tolerated at DEBUG.
 

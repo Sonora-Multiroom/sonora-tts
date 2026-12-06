@@ -4,6 +4,20 @@
 
 Newest first.
 
+### The Hub Removes A Failed Announcement's Input (no feature number) — 2026-12-06
+**Branch:** `backlog-adopt-hub-041-remove-input` (adopts hub feature HUB-041)
+**Release:** `multiroom-tts` 0.1.14, requires `multiroom-api` 0.1.35 (HUB-041)
+
+**What changed:**
+
+- The announcement's route sets `RouteOptions.removeInputIfStartFails`; when `createRoute` fails the hub
+  removes the input under the lock a stored-input promotion uses, so `abandon` no longer deletes an input
+  a client promoted meanwhile. `abandon` still unregisters when `createRoute` was never reached
+- Starter parent and `multiroom.require_api_version` raised to 0.1.35 (manifest `[0.1.35,0.2.0)`), CI
+  `HUB_REF` moved to the hub's 0.1.35 commit; backlog item `remove-input-if-start-fails.md` deleted
+
+**Verification:** `mvn verify` 756 tests, 0 failures (2026-12-06)
+
 ### A Chime Before An Announcement (no feature number) — 2026-11-15
 **Branch:** `backlog-adopt-hub-040-chime` (adopts hub feature HUB-040)
 **Release:** `multiroom-tts` 0.1.13, requires `multiroom-api` 0.1.34 (HUB-040)
