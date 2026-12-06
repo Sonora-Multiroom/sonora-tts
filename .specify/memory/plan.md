@@ -40,6 +40,9 @@
 > the `playback.chime` key, passed as `RouteOptions.chime`; `ChimeService` injected into `TtsService`;
 > starter parent and `multiroom.require_api_version` raised to 0.1.34 (manifest `[0.1.34,0.2.0)`); CI
 > hub pin moved to a 0.1.34 commit; version 0.1.13.
+> **Revision**: 2026-12-06 — HUB-041 adoption (no feature number): the route sets
+> `removeInputIfStartFails`; `abandon` unregisters the input only when `createRoute` was not reached;
+> API 0.1.35 (manifest `[0.1.35,0.2.0)`); CI hub pin moved to a 0.1.35 commit; version 0.1.14.
 
 How this repository is built and how it docks onto the host, as implemented. Feature-level
 planning lives under [specs/](../../specs/). Folded in below: `001-tts-extension`
@@ -159,7 +162,8 @@ both again to 0.1.29 (manifest `Require-API-Version: [0.1.29,0.2.0)`) for `Route
 needs multiroom-ai 034 [Source: .specify/archive/009-route-volume-ducking-level/plan.md -> "Approach", pom.xml row].
 0.1.12 raised both to 0.1.33 (manifest `[0.1.33,0.2.0)`) to catch `ExpectedRouteRefusalException`; the
 host needs HUB-037, deployed first. 0.1.13 raised both to 0.1.34 (manifest `[0.1.34,0.2.0)`) for
-`RouteOptions.chime` and `ChimeService`; the host needs HUB-040.
+`RouteOptions.chime` and `ChimeService`; the host needs HUB-040. 0.1.14 raised both to 0.1.35 (manifest
+`[0.1.35,0.2.0)`) for `RouteOptions.removeInputIfStartFails`; the host needs HUB-041.
 
 ## Configuration
 
@@ -555,10 +559,11 @@ and `synthesized` series of every configured provider start at 0). `tts_announce
   `startedAt`), and a failure while opening input, outputs or pipeline queues one
   `RouteDestroyedEvent` that is drained — possibly on another thread — before `createRoute` throws.
   On 0.1.21 that path publishes none; a route stopped while starting can on either
-- **The hub never removes a failed start's input** (R2): `AutoRemoveInputListener` removes an
-  `autoRemove` input only after a `RouteCreatedEvent`, published only when a route goes live. The
-  failure path therefore keeps owning `unregisterInput`; skipping it in `abandon` (the backlog
-  item's proposal) would leak the input for the life of the process
+- **The hub removes a failed start's input only when asked** (R2, amended 2026-12-06 by HUB-041):
+  `AutoRemoveInputListener` removes an `autoRemove` input only after a `RouteCreatedEvent`, published
+  only when a route goes live. Since API 0.1.35 the route sets `RouteOptions.removeInputIfStartFails`,
+  so core removes the input itself when `createRoute` fails; `abandon` unregisters only when
+  `createRoute` was never reached
 - **`startedAt == null` means "never went live"** (R3): set only by `Route.withStarted` from
   `RouteSession.markLive` and kept by a transfer, on 0.1.21 as on 0.1.22, so
   `require_api_version` stays 0.1.21. A short announcement that went live and ended before

@@ -199,6 +199,11 @@ class TtsServiceTest {
         return newService(properties, registry);
     }
 
+    /** What the service sends for a started announcement: the join mode, and the hub owning the input's removal. */
+    private static RouteOptions started(RouteJoinMode mode) {
+        return RouteOptions.builder().joinMode(mode).removeInputIfStartFails(true).build();
+    }
+
     /** The one place a {@code TtsService} is built, so a new collaborator is added once. */
     private TtsService newService(TtsProperties properties, ProviderRegistry registry) {
         return new TtsService(properties, registry, audioConverter, audioCache, inputResolver,
@@ -219,7 +224,7 @@ class TtsServiceTest {
         assertThat(result.cacheHit()).isFalse();
         verify(openaiProvider).synthesize(any());
         verify(deviceRegistryService, timeout(ASYNC_TIMEOUT_MS)).registerInput(any());
-        verify(routeService, timeout(ASYNC_TIMEOUT_MS)).createRoute(any(InputId.class), eq(OutputId.of("living-room")), eq(RouteOptions.of(RouteJoinMode.DUCK_OTHERS)));
+        verify(routeService, timeout(ASYNC_TIMEOUT_MS)).createRoute(any(InputId.class), eq(OutputId.of("living-room")), eq(started(RouteJoinMode.DUCK_OTHERS)));
         verify(deviceRegistryService, never()).unregisterInput(any());
     }
 
@@ -233,8 +238,8 @@ class TtsServiceTest {
         TtsService service = serviceWith(providerConfig("openai", "alloy", "en-US", "tts-1"));
         service.speak(new AnnounceCommand("Motion detected", "all-rooms", TargetType.OUTPUT_GROUP, null, null, null, null, null, null));
 
-        verify(routeService, timeout(ASYNC_TIMEOUT_MS)).createRoute(any(InputId.class), eq(GroupId.of("all-rooms")), eq(RouteOptions.of(RouteJoinMode.DUCK_OTHERS)));
-        verify(routeService, never()).createRoute(any(InputId.class), eq(OutputId.of("living-room")), eq(RouteOptions.of(RouteJoinMode.DUCK_OTHERS)));
+        verify(routeService, timeout(ASYNC_TIMEOUT_MS)).createRoute(any(InputId.class), eq(GroupId.of("all-rooms")), eq(started(RouteJoinMode.DUCK_OTHERS)));
+        verify(routeService, never()).createRoute(any(InputId.class), eq(OutputId.of("living-room")), eq(started(RouteJoinMode.DUCK_OTHERS)));
         verify(routeService, never()).createRoute(any(InputId.class), eq(OutputId.of("kitchen")), any(RouteOptions.class));
         verifyNoMoreInteractions(routeService);
     }
@@ -255,11 +260,11 @@ class TtsServiceTest {
         service.speak(new AnnounceCommand("Motion", "all-rooms", TargetType.OUTPUT_GROUP, null, null, null, null,
                 null, null));
         verify(routeService, timeout(ASYNC_TIMEOUT_MS)).createRoute(any(InputId.class),
-                eq(GroupId.of("all-rooms")), eq(RouteOptions.of(RouteJoinMode.DUCK_OTHERS)));
+                eq(GroupId.of("all-rooms")), eq(started(RouteJoinMode.DUCK_OTHERS)));
         service.speak(speakTo("kitchen", null));
 
         verify(routeService, timeout(ASYNC_TIMEOUT_MS)).createRoute(any(InputId.class),
-                eq(OutputId.of("kitchen")), eq(RouteOptions.of(RouteJoinMode.DUCK_OTHERS)));
+                eq(OutputId.of("kitchen")), eq(started(RouteJoinMode.DUCK_OTHERS)));
     }
 
     @Test
@@ -344,7 +349,7 @@ class TtsServiceTest {
 
         assertThat(result).isNotNull();
         verify(deviceRegistryService, timeout(ASYNC_TIMEOUT_MS)).registerInput(any());
-        verify(routeService, timeout(ASYNC_TIMEOUT_MS)).createRoute(any(InputId.class), eq(OutputId.of("living-room")), eq(RouteOptions.of(RouteJoinMode.DUCK_OTHERS)));
+        verify(routeService, timeout(ASYNC_TIMEOUT_MS)).createRoute(any(InputId.class), eq(OutputId.of("living-room")), eq(started(RouteJoinMode.DUCK_OTHERS)));
     }
 
     @Test
@@ -440,7 +445,8 @@ class TtsServiceTest {
         // service must clean up directly instead of leaking the tracked entry, the cache pin
         // and the orphaned ephemeral input registration.
         verify(completionListener, timeout(ASYNC_TIMEOUT_MS)).cancel(any(InputId.class));
-        verify(deviceRegistryService, timeout(ASYNC_TIMEOUT_MS)).unregisterInput(any(InputId.class));
+        verify(completionListener, timeout(ASYNC_TIMEOUT_MS)).cancel(any(InputId.class));
+        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
     }
 
     @Test
@@ -482,7 +488,7 @@ class TtsServiceTest {
         service.speak(new AnnounceCommand("Hi", "living-room", TargetType.SINGLE_OUTPUT, null, null, null, null, null, null));
 
         verify(routeService, timeout(ASYNC_TIMEOUT_MS)).createRoute(any(InputId.class),
-                eq(OutputId.of("living-room")), eq(RouteOptions.of(RouteJoinMode.DUCK_OTHERS)));
+                eq(OutputId.of("living-room")), eq(started(RouteJoinMode.DUCK_OTHERS)));
         verifyNoMoreInteractions(routeService);
     }
 
@@ -1045,7 +1051,7 @@ class TtsServiceTest {
         verify(metrics, times(1)).playbackFailed();
         verify(metrics, timeout(ASYNC_TIMEOUT_MS).times(1)).playbackStarted();
         verify(completionListener, times(1)).cancel(any(InputId.class));
-        verify(deviceRegistryService, times(1)).unregisterInput(any(InputId.class));
+        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
         verifyNoMoreInteractions(routeService);
     }
 
@@ -1097,10 +1103,11 @@ class TtsServiceTest {
                                 "kind=STOPPED_WHILE_STARTING");
                     });
             assertThat(events).noneMatch(e -> e.getLevel().isGreaterOrEqual(ch.qos.logback.classic.Level.WARN));
-            verify(deviceRegistryService, timeout(ASYNC_TIMEOUT_MS)).unregisterInput(any(InputId.class));
+            verify(completionListener, timeout(ASYNC_TIMEOUT_MS)).cancel(any(InputId.class));
         } finally {
             serviceLogger.setLevel(before);
         }
+        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
     }
 
     @Test
@@ -1112,7 +1119,7 @@ class TtsServiceTest {
 
         List<ch.qos.logback.classic.spi.ILoggingEvent> events = captureServiceLog(() -> {
             service.speak(speakTo("living-room", null));
-            verify(deviceRegistryService, timeout(ASYNC_TIMEOUT_MS)).unregisterInput(any(InputId.class));
+            verify(completionListener, timeout(ASYNC_TIMEOUT_MS)).cancel(any(InputId.class));
         });
 
         assertThat(events).anySatisfy(e -> {
@@ -1122,6 +1129,7 @@ class TtsServiceTest {
         });
         assertThat(events).noneMatch(e -> e.getFormattedMessage().startsWith("TTS_PLAYBACK_REFUSED"));
         verify(completionListener).cancel(any(InputId.class));
+        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
     }
 
     @Test
@@ -1140,9 +1148,10 @@ class TtsServiceTest {
             verify(completionListener, timeout(ASYNC_TIMEOUT_MS)).cancel(any(InputId.class));
         });
 
-        verify(deviceRegistryService, timeout(ASYNC_TIMEOUT_MS)).unregisterInput(any(InputId.class));
+        verify(completionListener, timeout(ASYNC_TIMEOUT_MS)).cancel(any(InputId.class));
         verify(routeService, times(1)).createRoute(any(InputId.class), any(GroupId.class), any(RouteOptions.class));
         verifyNoMoreInteractions(routeService);
+        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
         assertThat(events).anyMatch(e -> e.getFormattedMessage().contains("output=kitchen"));
     }
 
@@ -1212,7 +1221,7 @@ class TtsServiceTest {
 
         List<ch.qos.logback.classic.spi.ILoggingEvent> events = captureLog(() -> {
             service.speak(speakTo("living-room", null));
-            verify(deviceRegistryService, timeout(ASYNC_TIMEOUT_MS)).unregisterInput(any(InputId.class));
+            verify(metrics, timeout(ASYNC_TIMEOUT_MS)).playbackFailed();
         }, TtsService.class, PlaybackCompletionListener.class);
 
         List<ch.qos.logback.classic.spi.ILoggingEvent> failed =
@@ -1225,14 +1234,13 @@ class TtsServiceTest {
         assertThat(events).noneMatch(e -> e.getLevel() == ch.qos.logback.classic.Level.WARN);
         verify(metrics, times(1)).playbackFailed();
         verify(metrics, never()).playbackStarted();
-        verify(deviceRegistryService, times(1)).unregisterInput(seen.get(0));
+        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
     }
 
     @Test
     void anAlreadyRemovedInputAfterAFailedStartIsNotAWarning() {
         when(audioCache.get(any())).thenReturn(Optional.of(HIT));
-        when(routeService.createRoute(any(InputId.class), any(OutputId.class), any(RouteOptions.class)))
-                .thenThrow(new RouteException("output disappeared"));
+        doThrow(new RouteException("registry full")).when(deviceRegistryService).registerInput(any());
         doThrow(new IllegalArgumentException("Input 'tts-x' is not registered"))
                 .when(deviceRegistryService).unregisterInput(any(InputId.class));
         TtsService service = serviceWith(providerConfig("openai", "alloy", "en-US", "tts-1"));
@@ -1249,8 +1257,7 @@ class TtsServiceTest {
     @Test
     void anUnexpectedUnregisterFailureAfterAFailedStartIsStillAWarning() {
         when(audioCache.get(any())).thenReturn(Optional.of(HIT));
-        when(routeService.createRoute(any(InputId.class), any(OutputId.class), any(RouteOptions.class)))
-                .thenThrow(new RouteException("output disappeared"));
+        doThrow(new RouteException("registry full")).when(deviceRegistryService).registerInput(any());
         doThrow(new IllegalStateException("boom")).when(deviceRegistryService).unregisterInput(any(InputId.class));
         TtsService service = serviceWith(providerConfig("openai", "alloy", "en-US", "tts-1"));
 
@@ -1284,7 +1291,7 @@ class TtsServiceTest {
         verify(metrics, times(1)).playbackFailed();
         verify(audioCache, times(1)).unpin(any(CacheKey.class));
         verify(inputResolver, times(1)).release(any(UUID.class));
-        verify(deviceRegistryService, times(1)).unregisterInput(seen.get(0));
+        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
     }
 
     @Test
@@ -1301,7 +1308,7 @@ class TtsServiceTest {
         verify(routeService, after(300).times(1)).createRoute(any(InputId.class),
                 eq(OutputId.of("living-room")), any(RouteOptions.class));
         verify(metrics, times(1)).playbackFailed();
-        verify(deviceRegistryService, times(1)).unregisterInput(any(InputId.class));
+        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
     }
 
     @Test
@@ -1324,7 +1331,7 @@ class TtsServiceTest {
         assertThat(events.stream().filter(e -> startsWith(e, "TTS_PLAYBACK_FAILED"))).hasSize(1);
         assertThat(events).noneMatch(e -> startsWith(e, "TTS_PLAYBACK_COMPLETED"));
         verify(metrics, times(1)).playbackFailed();
-        verify(deviceRegistryService, times(1)).unregisterInput(any(InputId.class));
+        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
     }
 
     @Test
@@ -1381,7 +1388,7 @@ class TtsServiceTest {
         assertThat(events).noneMatch(e -> startsWith(e, "TTS_PLAYBACK_FAILED"));
         assertThat(events).noneMatch(e -> startsWith(e, "TTS_PLAYBACK_COMPLETED"));
         verify(metrics, times(1)).playbackFailed();
-        verify(deviceRegistryService, times(1)).unregisterInput(any(InputId.class));
+        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
     }
 
     @Test
@@ -1449,7 +1456,7 @@ class TtsServiceTest {
         service.speak(speakWithMode("mix"));
 
         verify(routeService, timeout(ASYNC_TIMEOUT_MS)).createRoute(any(InputId.class),
-                eq(OutputId.of("living-room")), eq(RouteOptions.of(RouteJoinMode.MIX)));
+                eq(OutputId.of("living-room")), eq(started(RouteJoinMode.MIX)));
     }
 
     @Test
@@ -1466,7 +1473,7 @@ class TtsServiceTest {
         service.speak(speakTo("living-room", null));
 
         verify(routeService, timeout(ASYNC_TIMEOUT_MS)).createRoute(any(InputId.class),
-                eq(OutputId.of("living-room")), eq(RouteOptions.of(RouteJoinMode.MIX)));
+                eq(OutputId.of("living-room")), eq(started(RouteJoinMode.MIX)));
     }
 
     @Test

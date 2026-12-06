@@ -36,6 +36,8 @@
 > lifecycle's failed-start branch, and host coupling raised to API 0.1.33.
 > **Revision**: 2026-11-15 — HUB-040 adoption (no feature number): a chime before an announcement — a
 > 0.1.13 paragraph under "Current state" and host coupling raised to API 0.1.34.
+> **Revision**: 2026-12-06 — HUB-041 adoption (no feature number): the hub removes the input of an
+> announcement whose start fails (006/FR-007 amended); host coupling raised to API 0.1.35.
 
 **Scope**: one extension for the multiroom audio system — text-to-speech announcements delivered to a
 room or a group of rooms.
@@ -1016,8 +1018,8 @@ the unreadable-body answer noted under 001/FR-032.
   and no route is recreated (006/FR-002). Completion is still observed from the route-destroyed
   signal, never a timer, and still releases everything the announcement held: cache pin, resolver
   entry, temporary file and the queue slot. The input is still auto-removed and never unregistered
-  by this extension **after its route exists**; a route the host refused leaves no route to
-  auto-remove it, so then the extension unregisters it (006/FR-007)
+  by this extension **after its route exists**; since 0.1.14 (HUB-041) the hub also removes it when
+  the route's start fails, so the extension unregisters it only when no route was requested (006/FR-007)
   [Source: .specify/archive/006-announcement-ducking/spec.md -> FR-005]
   [Source: .specify/archive/006-announcement-ducking/spec.md -> FR-002]
   *Amended by 007*: "after its route exists" means after its route **went live** — the hub
@@ -1043,8 +1045,8 @@ the unreadable-body answer noted under 001/FR-032.
   target; only the announcement's own start does
   [Source: .specify/archive/006-announcement-ducking/spec.md -> FR-003]
 - **006/FR-007** When the host refuses the announcement's route (route limit, or any other route
-  failure), the extension releases everything the announcement reserved — including unregistering
-  its input, since no route exists to auto-remove it — leaves every other route on the target
+  failure), the extension releases everything the announcement reserved — its input is removed by the
+  hub (HUB-041, 0.1.14), or unregistered by the extension when no route was requested — leaves every other route on the target
   untouched, and moves the target's queue on to the next announcement. A refused announcement is
   never retried: announcements are time-sensitive, and a late one is worse than none
   [Source: .specify/archive/006-announcement-ducking/spec.md -> FR-007]. *Since 007 unchanged*: a
