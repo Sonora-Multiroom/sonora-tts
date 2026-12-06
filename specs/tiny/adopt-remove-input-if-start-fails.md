@@ -2,7 +2,7 @@
 
 **Branch**: backlog-adopt-hub-041-remove-input
 **Date**: 2026-12-06
-**Status**: implemented locally; open: deploy and Pi check (needs permission)
+**Status**: implemented and deployed to the Pi as 0.1.14
 **Complexity**: small
 
 ## What
@@ -48,10 +48,16 @@ stop unregistering after a failed `createRoute`. Replaces the backlog item `remo
 - [X] Tests: option is set on the route; refusal, overtaken and failed starts do not unregister; failure before `createRoute` still does; one queue signal each
 - [X] Docs, `AGENTS.md`, master spec/plan/changelog; delete backlog item and index row
 - [X] `mvn verify`; check the manifest
-- [ ] On the Pi (with permission): deploy 0.1.14, then a `piper-local` announcement on `office` that the hub refuses (route cap or input already on the output), and confirm no `tts-` input is left
+- [X] On the Pi (with permission): deploy 0.1.14, then a `piper-local` announcement on `office` that the hub refuses (route cap or input already on the output), and confirm no `tts-` input is left
 
 ## Done When
 
-- [ ] All tasks checked off (Pi check open)
+- [X] All tasks checked off
 - [X] `mvn verify` passes (756 tests, 0 failures, 2026-12-06), no `w/crlf` in `git ls-files --eol`
 - [X] Manifest reads `Require-API-Version: [0.1.35,0.2.0)`
+- [X] On the Pi (2026-12-06): 0.1.14 deployed, hub restarted, `tts` ACTIVE requiring `[0.1.35,0.2.0)`.
+      `office` (volume 25, restored to 30; the restart had set it to 75), `piper-local`: a normal
+      announcement started and completed. With `office` disabled (re-enabled afterwards) the hub refused
+      it (`TTS_PLAYBACK_REFUSED reason=OUTPUT_DISABLED`), removed the input itself ("Auto-removing input
+      tts-…: nothing uses it"), and no unregister warning followed. Afterwards: no routes, no `tts-` input,
+      no ALSA device open, `audio.output.routes` 0 for `office`
