@@ -445,8 +445,7 @@ class TtsServiceTest {
         // service must clean up directly instead of leaking the tracked entry, the cache pin
         // and the orphaned ephemeral input registration.
         verify(completionListener, timeout(ASYNC_TIMEOUT_MS)).cancel(any(InputId.class));
-        verify(completionListener, timeout(ASYNC_TIMEOUT_MS)).cancel(any(InputId.class));
-        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
+        verify(deviceRegistryService, after(300).never()).unregisterInput(any(InputId.class));
     }
 
     @Test
@@ -1051,7 +1050,7 @@ class TtsServiceTest {
         verify(metrics, times(1)).playbackFailed();
         verify(metrics, timeout(ASYNC_TIMEOUT_MS).times(1)).playbackStarted();
         verify(completionListener, times(1)).cancel(any(InputId.class));
-        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
+        verify(deviceRegistryService, after(300).never()).unregisterInput(any(InputId.class));
         verifyNoMoreInteractions(routeService);
     }
 
@@ -1107,7 +1106,7 @@ class TtsServiceTest {
         } finally {
             serviceLogger.setLevel(before);
         }
-        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
+        verify(deviceRegistryService, after(300).never()).unregisterInput(any(InputId.class));
     }
 
     @Test
@@ -1129,7 +1128,7 @@ class TtsServiceTest {
         });
         assertThat(events).noneMatch(e -> e.getFormattedMessage().startsWith("TTS_PLAYBACK_REFUSED"));
         verify(completionListener).cancel(any(InputId.class));
-        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
+        verify(deviceRegistryService, after(300).never()).unregisterInput(any(InputId.class));
     }
 
     @Test
@@ -1148,10 +1147,9 @@ class TtsServiceTest {
             verify(completionListener, timeout(ASYNC_TIMEOUT_MS)).cancel(any(InputId.class));
         });
 
-        verify(completionListener, timeout(ASYNC_TIMEOUT_MS)).cancel(any(InputId.class));
         verify(routeService, times(1)).createRoute(any(InputId.class), any(GroupId.class), any(RouteOptions.class));
         verifyNoMoreInteractions(routeService);
-        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
+        verify(deviceRegistryService, after(300).never()).unregisterInput(any(InputId.class));
         assertThat(events).anyMatch(e -> e.getFormattedMessage().contains("output=kitchen"));
     }
 
@@ -1234,7 +1232,7 @@ class TtsServiceTest {
         assertThat(events).noneMatch(e -> e.getLevel() == ch.qos.logback.classic.Level.WARN);
         verify(metrics, times(1)).playbackFailed();
         verify(metrics, never()).playbackStarted();
-        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
+        verify(deviceRegistryService, after(300).never()).unregisterInput(any(InputId.class));
     }
 
     @Test
@@ -1291,7 +1289,7 @@ class TtsServiceTest {
         verify(metrics, times(1)).playbackFailed();
         verify(audioCache, times(1)).unpin(any(CacheKey.class));
         verify(inputResolver, times(1)).release(any(UUID.class));
-        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
+        verify(deviceRegistryService, after(300).never()).unregisterInput(any(InputId.class));
     }
 
     @Test
@@ -1308,7 +1306,7 @@ class TtsServiceTest {
         verify(routeService, after(300).times(1)).createRoute(any(InputId.class),
                 eq(OutputId.of("living-room")), any(RouteOptions.class));
         verify(metrics, times(1)).playbackFailed();
-        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
+        verify(deviceRegistryService, after(300).never()).unregisterInput(any(InputId.class));
     }
 
     @Test
@@ -1331,7 +1329,7 @@ class TtsServiceTest {
         assertThat(events.stream().filter(e -> startsWith(e, "TTS_PLAYBACK_FAILED"))).hasSize(1);
         assertThat(events).noneMatch(e -> startsWith(e, "TTS_PLAYBACK_COMPLETED"));
         verify(metrics, times(1)).playbackFailed();
-        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
+        verify(deviceRegistryService, after(300).never()).unregisterInput(any(InputId.class));
     }
 
     @Test
@@ -1361,7 +1359,7 @@ class TtsServiceTest {
         assertThat(events).anyMatch(e -> startsWith(e, "TTS_PLAYBACK_STARTED"));
         assertThat(events).anyMatch(e -> startsWith(e, "TTS_PLAYBACK_COMPLETED"));
         verify(metrics, never()).playbackFailed();
-        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
+        verify(deviceRegistryService, after(300).never()).unregisterInput(any(InputId.class));
     }
 
     @Test
@@ -1388,7 +1386,7 @@ class TtsServiceTest {
         assertThat(events).noneMatch(e -> startsWith(e, "TTS_PLAYBACK_FAILED"));
         assertThat(events).noneMatch(e -> startsWith(e, "TTS_PLAYBACK_COMPLETED"));
         verify(metrics, times(1)).playbackFailed();
-        verify(deviceRegistryService, never()).unregisterInput(any(InputId.class));
+        verify(deviceRegistryService, after(300).never()).unregisterInput(any(InputId.class));
     }
 
     @Test
